@@ -178,6 +178,11 @@ function periodo() {
   const ini = new Date(); ini.setHours(0, 0, 0, 0);
   if (per === "7") ini.setDate(ini.getDate() - 6);
   if (per === "mes") ini.setDate(1);
+  if (per === "dia") {
+    const [a, m, d] = (diaSel || isoDia(new Date())).split("-").map(Number);
+    const i0 = new Date(a, m - 1, d).getTime(), i1 = new Date(a, m - 1, d + 1).getTime();
+    return vendas.filter(v => { const t = quando(v); return t >= i0 && t < i1; }).sort((a, b) => quando(b) - quando(a));
+  }
   return vendas.filter(v => per === "tudo" || quando(v) >= ini.getTime()).sort((a, b) => quando(b) - quando(a));
 }
 function rVendas() {
@@ -191,8 +196,17 @@ function rVendas() {
     return `<tr><td>#${esc(String(v.n).padStart(3, "0"))}</td><td>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td><td>${(v.it || []).map(i => esc(i.q + "x " + i.n)).join(", ")}</td><td class="n">${brl(tot(v.it))}</td><td><button class="rp" data-r="${esc(v.id)}">Imprimir de novo</button></td></tr>`;
   }).join("") : '<tr><td colspan="5" class="empty">Nenhuma venda neste período.</td></tr>';
 }
+let diaSel = "";
+$("#diaSel").max = isoDia(new Date());
+$("#diaSel").addEventListener("click", e => { try { e.target.showPicker(); } catch {} });
+$("#diaSel").addEventListener("change", e => {
+  diaSel = e.target.value; if (!diaSel) return;
+  const [a, m, d] = diaSel.split("-");
+  $("#btnDia").firstChild.textContent = `Dia ${d}/${m}/${a}`;
+  per = "dia"; for (const x of $("#per").children) x.setAttribute("aria-pressed", x.id === "btnDia"); rVendas();
+});
 $("#per").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return; per = b.dataset.p;
+  const b = e.target.closest("button"); if (!b || b.id === "btnDia") return; per = b.dataset.p;
   for (const x of $("#per").children) x.setAttribute("aria-pressed", x === b); rVendas();
 });
 $("#vt").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; const v = vendas.find(x => x.id === b.dataset.r); if (v) imprimir(v, true); });
