@@ -84,7 +84,7 @@ function rCmd() {
   }).join("") + `<button class="prod plus" id="novo" aria-label="Adicionar produto em ${esc(aba)}">+<small>Adicionar</small></button>`;
   $("#itens").innerHTML = cmd.length ? cmd.map((i, k) => `<div class="item"><div class="row"><span>${esc(i.n)}</span><b>${brl(i.q * i.v)}</b></div>
   <div class="row" style="margin-top:6px"><div class="qty"><button data-m="${k}" aria-label="Menos">−</button><b style="min-width:24px;text-align:center">${i.q}</b><button data-p="${k}" aria-label="Mais">+</button></div></div>
-  <input data-o="${k}" value="${esc(i.o)}" maxlength="120" placeholder="Observação (ex: sem cebola)" aria-label="Observação"></div>`).join("") : '<div class="empty">Toque nos produtos para montar a comanda.</div>';
+  <input data-o="${k}" value="${esc(i.o)}" maxlength="120" placeholder="Observação (ex: sem cebola)" aria-label="Observação">${i.c === "À la minuta" ? `<button class="pl" data-l="${k}" aria-pressed="${!!i.l}">${i.l ? "✓ PRA LEVAR" : "PRA LEVAR"}</button>` : ""}</div>`).join("") : '<div class="empty">Toque nos produtos para montar a comanda.</div>';
   $("#tot").textContent = brl(tot(cmd)); $("#enviar").disabled = $("#salvar").disabled = !cmd.length;
   $("#titCmd").textContent = "Comanda #" + String(prox()).padStart(3, "0");
 }
@@ -94,7 +94,7 @@ $("#prods").addEventListener("click", e => {
   if (b.id === "novo") { abrirP(null); return; }
   if (edit) { abrirP(b.dataset.id); return; }
   const p = cat.find(x => x.id === b.dataset.id); if (!p) return;
-  const ex = cmd.find(i => i.id === p.id && !i.o);
+  const ex = cmd.find(i => i.id === p.id && !i.o && !i.l);
   ex ? ex.q++ : cmd.push({ id: p.id, n: p.n, c: p.c, v: +p.v, q: 1, o: "" });
   rCmd();
 });
@@ -102,6 +102,8 @@ $("#itens").addEventListener("click", e => {
   const m = e.target.dataset.m, p = e.target.dataset.p;
   if (m !== undefined) { cmd[m].q--; if (!cmd[m].q) cmd.splice(m, 1); rCmd(); }
   if (p !== undefined) { cmd[p].q++; rCmd(); }
+  const l = e.target.closest("[data-l]")?.dataset.l;
+  if (l !== undefined) { cmd[l].l = !cmd[l].l; rCmd(); }
 });
 $("#itens").addEventListener("input", e => { const o = e.target.dataset.o; if (o !== undefined) cmd[o].o = e.target.value; });
 $("#limpar").addEventListener("click", () => { cmd = []; rCmd(); });
@@ -148,21 +150,24 @@ function cupom(v, re) {
   const W = colunas(NOTA.fonte), G = colunas(NOTA.fonteGrande);
   const d = new Date(quando(v)), h = d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const c = (s, w = W) => " ".repeat(Math.max(0, Math.floor((w - s.length) / 2))) + s;
-  const L = [], g = s => L.push([s, true]), n = s => L.push([s, false]);
+  const L = [], g = s => L.push([s, true]), n = s => L.push([s, false]), inv = (s, big) => L.push([s, big, true]);
   g(c("TEMPEROS DA NONA", G)); g(c("COMANDA #" + String(v.n).padStart(3, "0"), G)); n(c(h));
+  if (v.it.some(i => i.l)) { n(" "); inv(c("PRA LEVAR", G), true); }
   if (re) n(c("*** REIMPRESSAO ***"));
   n("-".repeat(W));
   for (const i of v.it) {
     const val = brl(i.q * i.v), w = wrap(i.q + "x " + String(i.n).toUpperCase(), W - val.length - 1);
     n(pad(w[0], val, W)); w.slice(1).forEach(x => n("   " + x));
     if (i.o) wrap(">> " + i.o, W - 3).forEach(x => n("   " + x));
+    if (i.l) inv(c(">>> PRA LEVAR <<<"), false);
   }
   n("-".repeat(W)); g(pad("TOTAL", brl(tot(v.it)), G)); n(" "); n(" "); n(" ");
   return L;
 }
 function cupomHTML(L, escala = 1) {
   const peso = NOTA.negrito ? 700 : 400;
-  return L.map(([t, big]) => `<div style="font-size:${(big ? NOTA.fonteGrande : NOTA.fonte) * escala}px;font-weight:${peso};line-height:1.25">${esc(t) || "&nbsp;"}</div>`).join("");
+  const invertido = "background:#000;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:2px 0;margin:2px 0";
+  return L.map(([t, big, inv]) => `<div style="font-size:${(big ? NOTA.fonteGrande : NOTA.fonte) * escala}px;font-weight:${peso};line-height:1.25;${inv ? invertido : ""}">${esc(t) || "&nbsp;"}</div>`).join("");
 }
 function imprimir(v, re) {
   const L = cupom(v, re);
@@ -173,7 +178,7 @@ function imprimir(v, re) {
 }
 function fecharComanda(comImpressao) {
   $("#enviar").disabled = $("#salvar").disabled = true; $("#cmdMsg").textContent = "";
-  const it = cmd.map(({ n, c, v, q, o }) => ({ n, c, v, q, o: o || "" }));
+  const it = cmd.map(({ n, c, v, q, o, l }) => ({ n, c, v, q, o: o || "", ...(l ? { l: true } : {}) }));
   const v = { n: prox(), dia: isoDia(new Date()), it, total: tot(it), criadoPor: user.uid, criadoEm: be.agora() };
   // Sem internet a venda fica guardada no aparelho e sobe sozinha quando a conexão voltar.
   be.add(COL_V, v).catch(err => toast(erro(err)));
@@ -214,7 +219,7 @@ function rVendas() {
   $("#cats").innerHTML = por.map(p => `<div class="cr"><b>${esc(p.c)}</b><div class="tr"><div style="width:${p.r / mx * 100}%;background:${COR[p.c]}"></div></div><span>${brl(p.r)}<small>${p.q} ${p.q === 1 ? "item" : "itens"}${T ? " · " + Math.round(p.r / T * 100) + "%" : ""}</small></span></div>`).join("");
   $("#vt").innerHTML = vs.length ? vs.slice(0, 60).map(v => {
     const d = new Date(quando(v));
-    return `<tr><td>#${esc(String(v.n).padStart(3, "0"))}</td><td>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td><td>${(v.it || []).map(i => esc(i.q + "x " + i.n)).join(", ")}</td><td class="n">${brl(tot(v.it))}</td><td class="acoes"><button class="rp" data-r="${esc(v.id)}">Imprimir de novo</button><button class="rp ex" data-x="${esc(v.id)}">Excluir</button></td></tr>`;
+    return `<tr><td>#${esc(String(v.n).padStart(3, "0"))}</td><td>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td><td>${(v.it || []).map(i => esc(i.q + "x " + i.n) + (i.l ? " <b class=\"lv\">PRA LEVAR</b>" : "")).join(", ")}</td><td class="n">${brl(tot(v.it))}</td><td class="acoes"><button class="rp" data-r="${esc(v.id)}">Imprimir de novo</button><button class="rp ex" data-x="${esc(v.id)}">Excluir</button></td></tr>`;
   }).join("") : '<tr><td colspan="5" class="empty">Nenhuma venda neste período.</td></tr>';
 }
 let diaSel = "";
@@ -252,9 +257,9 @@ function baixar(blob, nome) {
 }
 $("#bkXlsx").addEventListener("click", () => {
   const vs = ativas().sort((a, b) => quando(a) - quando(b));
-  const linhasV = [["Comanda", "Data", "Hora", "Total (R$)", "Itens"]].concat(vs.map(v => { const d = new Date(quando(v)); return [v.n, d.toLocaleDateString("pt-BR"), d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), tot(v.it) / 100, (v.it || []).map(i => i.q + "x " + i.n).join(", ")]; }));
+  const linhasV = [["Comanda", "Data", "Hora", "Total (R$)", "Itens"]].concat(vs.map(v => { const d = new Date(quando(v)); return [v.n, d.toLocaleDateString("pt-BR"), d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), tot(v.it) / 100, (v.it || []).map(i => i.q + "x " + i.n + (i.l ? " (PRA LEVAR)" : "")).join(", ")]; }));
   const linhasI = [["Comanda", "Data", "Produto", "Categoria", "Qtd", "Preço (R$)", "Subtotal (R$)", "Observação"]];
-  vs.forEach(v => (v.it || []).forEach(i => linhasI.push([v.n, new Date(quando(v)).toLocaleDateString("pt-BR"), i.n, i.c, i.q, i.v / 100, i.q * i.v / 100, i.o || ""])));
+  vs.forEach(v => (v.it || []).forEach(i => linhasI.push([v.n, new Date(quando(v)).toLocaleDateString("pt-BR"), i.n, i.c, i.q, i.v / 100, i.q * i.v / 100, (i.o || "") + (i.l ? (i.o ? " · " : "") + "PRA LEVAR" : "")])));
   const linhasP = [["Produto", "Categoria", "Preço (R$)"]].concat([...cat].sort((a, b) => CATS.indexOf(a.c) - CATS.indexOf(b.c) || ordem(a, b)).map(p => [p.n, p.c, p.v / 100]));
   baixar(gerarXlsx([{ nome: "Vendas", linhas: linhasV }, { nome: "Itens vendidos", linhas: linhasI }, { nome: "Catálogo", linhas: linhasP }]), `pedidos-${isoDia(new Date())}.xlsx`);
 });
