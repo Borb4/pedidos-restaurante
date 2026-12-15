@@ -101,6 +101,7 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .cr .tr{background:var(--bg);border-radius:8px;height:28px;overflow:hidden}
 .cr .tr div{height:100%;border-radius:8px}
 .cr span{text-align:right;font-weight:700}
+.olho{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--brand);display:inline-grid;place-items:center;padding:0}.olho svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.olho[aria-pressed=true]{background:var(--brand);color:var(--card)}
 .cr small{display:block;color:var(--mute);font-weight:400;font-size:13px}
 @media(max-width:600px){.cr{grid-template-columns:minmax(0,1fr) auto}.cr .tr{grid-column:1/-1;order:3}}
 table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
@@ -225,7 +226,7 @@ td.p input{width:110px}
 
 <section id="vendas">
   <div class="bar" style="margin-top:0">
-    <h2 style="margin:0;flex:1">Vendas</h2>
+    <h2 style="margin:0;flex:1;display:flex;align-items:center;gap:10px">Vendas <button class="olho" id="olho" aria-pressed="false" aria-label="Mostrar valores" title="Mostrar valores"></button></h2>
     <div class="seg" id="per"><button data-p="hoje" aria-pressed="true">Hoje</button><button data-p="7" aria-pressed="false">7 dias</button><button data-p="mes" aria-pressed="false">Este mês</button><button data-p="tudo" aria-pressed="false">Tudo</button><button data-p="dia" aria-pressed="false" id="btnDia" style="position:relative">Escolher dia<input type="date" id="diaSel" aria-label="Escolher dia" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0"></button></div>
   </div>
   <div class="kpis">
@@ -272,6 +273,6 @@ td.p input{width:110px}
 <div class="toast" id="toast" hidden></div>
 <div id="print"></div>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>
