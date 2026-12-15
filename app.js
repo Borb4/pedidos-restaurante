@@ -136,23 +136,37 @@ $("#pDel").addEventListener("click", async () => { try { await be.del(COL_P, edI
 /* ================= cupom e impressão ================= */
 const pad = (a, b, w = 48) => a + " ".repeat(Math.max(1, w - a.length - b.length)) + b;
 function wrap(s, w) { const out = []; let l = ""; for (const p of String(s).split(" ")) { if ((l + " " + p).trim().length > w) { out.push(l); l = p; } else l = (l + " " + p).trim(); } if (l) out.push(l); return out.length ? out : [""]; }
+/* ===== Aparência da nota impressa =====
+   Para mudar o jeito que a nota sai, mexa só aqui:
+   fonte       = tamanho da letra dos itens (em px). 12 = pequena, 15 = média, 18 = grande.
+   fonteGrande = tamanho do nome, do número da comanda e do TOTAL.
+   negrito     = true deixa tudo em negrito, false deixa normal.
+   As colunas se ajustam sozinhas ao tamanho da letra (papel de 80mm). */
+const NOTA = { fonte: 15, fonteGrande: 21, negrito: true };
+const colunas = px => Math.floor(72 / (0.6 * px * 0.2646)) - 1;
 function cupom(v, re) {
+  const W = colunas(NOTA.fonte), G = colunas(NOTA.fonteGrande);
   const d = new Date(quando(v)), h = d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  const c = s => " ".repeat(Math.max(0, Math.floor((48 - s.length) / 2))) + s;
-  const L = [c("TEMPEROS DA NONA"), c("COMANDA #" + String(v.n).padStart(3, "0")), c(h)];
-  if (re) L.push(c("*** REIMPRESSAO ***"));
-  L.push("-".repeat(48));
+  const c = (s, w = W) => " ".repeat(Math.max(0, Math.floor((w - s.length) / 2))) + s;
+  const L = [], g = s => L.push([s, true]), n = s => L.push([s, false]);
+  g(c("TEMPEROS DA NONA", G)); g(c("COMANDA #" + String(v.n).padStart(3, "0"), G)); n(c(h));
+  if (re) n(c("*** REIMPRESSAO ***"));
+  n("-".repeat(W));
   for (const i of v.it) {
-    const val = brl(i.q * i.v), w = wrap(i.q + "x " + String(i.n).toUpperCase(), 48 - val.length - 1);
-    L.push(pad(w[0], val)); w.slice(1).forEach(x => L.push("   " + x));
-    if (i.o) wrap(">> " + i.o, 45).forEach(x => L.push("   " + x));
+    const val = brl(i.q * i.v), w = wrap(i.q + "x " + String(i.n).toUpperCase(), W - val.length - 1);
+    n(pad(w[0], val, W)); w.slice(1).forEach(x => n("   " + x));
+    if (i.o) wrap(">> " + i.o, W - 3).forEach(x => n("   " + x));
   }
-  L.push("-".repeat(48), pad("TOTAL", brl(tot(v.it))), "", "", "");
-  return L.join("\n");
+  n("-".repeat(W)); g(pad("TOTAL", brl(tot(v.it)), G)); n(" "); n(" "); n(" ");
+  return L;
+}
+function cupomHTML(L, escala = 1) {
+  const peso = NOTA.negrito ? 700 : 400;
+  return L.map(([t, big]) => `<div style="font-size:${(big ? NOTA.fonteGrande : NOTA.fonte) * escala}px;font-weight:${peso};line-height:1.25">${esc(t) || "&nbsp;"}</div>`).join("");
 }
 function imprimir(v, re) {
-  const txt = cupom(v, re);
-  $("#print").textContent = txt; $("#rc").textContent = txt; ultima = v;
+  const L = cupom(v, re);
+  $("#print").innerHTML = cupomHTML(L); $("#rc").innerHTML = cupomHTML(L, 0.85); ultima = v;
   $("#dlgT").firstChild.textContent = re ? "Comanda #" + String(v.n).padStart(3, "0") + " impressa de novo" : "Comanda #" + String(v.n).padStart(3, "0") + " enviada para a impressora";
   $("#dlg").classList.add("on"); $("#fechar").focus();
   setTimeout(() => { try { window.print(); } catch {} }, 50);
