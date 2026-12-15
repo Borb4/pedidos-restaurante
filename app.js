@@ -142,7 +142,7 @@ function wrap(s, w) { const out = []; let l = ""; for (const p of String(s).spli
    fonteGrande = tamanho do nome, do número da comanda e do TOTAL.
    negrito     = true deixa tudo em negrito, false deixa normal.
    As colunas se ajustam sozinhas ao tamanho da letra (papel de 80mm). */
-const NOTA = { fonte: 15, fonteGrande: 21, negrito: true };
+const NOTA = { fonte: 18, fonteGrande: 24, negrito: true };
 const colunas = px => Math.floor(72 / (0.6 * px * 0.2646)) - 1;
 function cupom(v, re) {
   const W = colunas(NOTA.fonte), G = colunas(NOTA.fonteGrande);
