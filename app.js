@@ -188,6 +188,8 @@ document.addEventListener("keydown", e => {
 });
 
 /* ================= vendas ================= */
+// Comanda excluída não some do banco: fica marcada como "excluida" (dá pra recuperar pelo backup) e sai das contas.
+const ativas = () => vendas.filter(v => !v.excluida);
 function periodo() {
   const ini = new Date(); ini.setHours(0, 0, 0, 0);
   if (per === "7") ini.setDate(ini.getDate() - 6);
@@ -195,9 +197,9 @@ function periodo() {
   if (per === "dia") {
     const [a, m, d] = (diaSel || isoDia(new Date())).split("-").map(Number);
     const i0 = new Date(a, m - 1, d).getTime(), i1 = new Date(a, m - 1, d + 1).getTime();
-    return vendas.filter(v => { const t = quando(v); return t >= i0 && t < i1; }).sort((a, b) => quando(b) - quando(a));
+    return ativas().filter(v => { const t = quando(v); return t >= i0 && t < i1; }).sort((a, b) => quando(b) - quando(a));
   }
-  return vendas.filter(v => per === "tudo" || quando(v) >= ini.getTime()).sort((a, b) => quando(b) - quando(a));
+  return ativas().filter(v => per === "tudo" || quando(v) >= ini.getTime()).sort((a, b) => quando(b) - quando(a));
 }
 function rVendas() {
   const vs = periodo(), T = vs.reduce((a, v) => a + tot(v.it), 0);
@@ -207,7 +209,7 @@ function rVendas() {
   $("#cats").innerHTML = por.map(p => `<div class="cr"><b>${esc(p.c)}</b><div class="tr"><div style="width:${p.r / mx * 100}%;background:${COR[p.c]}"></div></div><span>${brl(p.r)}<small>${p.q} ${p.q === 1 ? "item" : "itens"}${T ? " · " + Math.round(p.r / T * 100) + "%" : ""}</small></span></div>`).join("");
   $("#vt").innerHTML = vs.length ? vs.slice(0, 60).map(v => {
     const d = new Date(quando(v));
-    return `<tr><td>#${esc(String(v.n).padStart(3, "0"))}</td><td>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td><td>${(v.it || []).map(i => esc(i.q + "x " + i.n)).join(", ")}</td><td class="n">${brl(tot(v.it))}</td><td><button class="rp" data-r="${esc(v.id)}">Imprimir de novo</button></td></tr>`;
+    return `<tr><td>#${esc(String(v.n).padStart(3, "0"))}</td><td>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td><td>${(v.it || []).map(i => esc(i.q + "x " + i.n)).join(", ")}</td><td class="n">${brl(tot(v.it))}</td><td class="acoes"><button class="rp" data-r="${esc(v.id)}">Imprimir de novo</button><button class="rp ex" data-x="${esc(v.id)}">Excluir</button></td></tr>`;
   }).join("") : '<tr><td colspan="5" class="empty">Nenhuma venda neste período.</td></tr>';
 }
 let diaSel = "";
@@ -223,6 +225,18 @@ $("#per").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.id === "btnDia") return; per = b.dataset.p;
   for (const x of $("#per").children) x.setAttribute("aria-pressed", x === b); rVendas();
 });
+$("#vt").addEventListener("click", async e => {
+  const x = e.target.closest("[data-x]"); if (!x) return;
+  const v = vendas.find(z => z.id === x.dataset.x); if (!v) return;
+  if (x.dataset.ok !== "1") {
+    x.dataset.ok = "1"; x.classList.add("conf"); x.textContent = "Tem certeza? Clique de novo";
+    setTimeout(() => { if (x.isConnected) { x.dataset.ok = ""; x.classList.remove("conf"); x.textContent = "Excluir"; } }, 5000);
+    return;
+  }
+  x.disabled = true;
+  try { await be.update(COL_V, v.id, { excluida: true, excluidaPor: user.uid, excluidaEm: be.agora() }); toast("Comanda #" + String(v.n).padStart(3, "0") + " excluída"); }
+  catch (err) { x.disabled = false; toast(erro(err)); }
+});
 $("#vt").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; const v = vendas.find(x => x.id === b.dataset.r); if (v) imprimir(v, true); });
 
 /* ================= backup ================= */
@@ -232,7 +246,7 @@ function baixar(blob, nome) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 $("#bkXlsx").addEventListener("click", () => {
-  const vs = [...vendas].sort((a, b) => quando(a) - quando(b));
+  const vs = ativas().sort((a, b) => quando(a) - quando(b));
   const linhasV = [["Comanda", "Data", "Hora", "Total (R$)", "Itens"]].concat(vs.map(v => { const d = new Date(quando(v)); return [v.n, d.toLocaleDateString("pt-BR"), d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), tot(v.it) / 100, (v.it || []).map(i => i.q + "x " + i.n).join(", ")]; }));
   const linhasI = [["Comanda", "Data", "Produto", "Categoria", "Qtd", "Preço (R$)", "Subtotal (R$)", "Observação"]];
   vs.forEach(v => (v.it || []).forEach(i => linhasI.push([v.n, new Date(quando(v)).toLocaleDateString("pt-BR"), i.n, i.c, i.q, i.v / 100, i.q * i.v / 100, i.o || ""])));

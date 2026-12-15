@@ -118,7 +118,14 @@ service cloud.firestore {
         && novo().it is list && novo().it.size() > 0 && novo().it.size() <= 100
         && centavos(novo().total)
         && novo().criadoPor == request.auth.uid && novo().criadoEm == request.time;
-      allow update, delete: if false;
+      // Excluir = só marcar como excluída (a comanda continua guardada). Apagar de vez nunca.
+      allow update: if ehDono()
+        && resource.data.get('excluida', false) == false
+        && novo().diff(resource.data).affectedKeys().hasOnly(['excluida','excluidaPor','excluidaEm'])
+        && novo().excluida == true
+        && novo().excluidaPor == request.auth.uid
+        && novo().excluidaEm == request.time;
+      allow delete: if false;
     }
 
     // Todo o resto fica fechado.
