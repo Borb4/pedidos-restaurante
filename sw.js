@@ -1,5 +1,5 @@
 // Ao publicar uma versão nova do app, troque o número abaixo (v1, v2...) para os aparelhos atualizarem.
-const CACHE = "pedidos-v6";
+const CACHE = "pedidos-v7";
 const ARQUIVOS = ["./", "./index.html", "./app.js", "./firebase-config.js", "./dados.js", "./planilha.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./logo.png"];
 
 self.addEventListener("install", e => {

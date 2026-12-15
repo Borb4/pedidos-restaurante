@@ -85,7 +85,7 @@ function rCmd() {
   $("#itens").innerHTML = cmd.length ? cmd.map((i, k) => `<div class="item"><div class="row"><span>${esc(i.n)}</span><b>${brl(i.q * i.v)}</b></div>
   <div class="row" style="margin-top:6px"><div class="qty"><button data-m="${k}" aria-label="Menos">−</button><b style="min-width:24px;text-align:center">${i.q}</b><button data-p="${k}" aria-label="Mais">+</button></div></div>
   <input data-o="${k}" value="${esc(i.o)}" maxlength="120" placeholder="Observação (ex: sem cebola)" aria-label="Observação"></div>`).join("") : '<div class="empty">Toque nos produtos para montar a comanda.</div>';
-  $("#tot").textContent = brl(tot(cmd)); $("#enviar").disabled = !cmd.length;
+  $("#tot").textContent = brl(tot(cmd)); $("#enviar").disabled = $("#salvar").disabled = !cmd.length;
   $("#titCmd").textContent = "Comanda #" + String(prox()).padStart(3, "0");
 }
 $("#ctabs").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) { aba = b.dataset.c; rCmd(); } });
@@ -171,15 +171,20 @@ function imprimir(v, re) {
   $("#dlg").classList.add("on"); $("#fechar").focus();
   setTimeout(() => { try { window.print(); } catch {} }, 50);
 }
-$("#enviar").addEventListener("click", async () => {
-  const b = $("#enviar"); b.disabled = true; $("#cmdMsg").textContent = "";
+function fecharComanda(comImpressao) {
+  $("#enviar").disabled = $("#salvar").disabled = true; $("#cmdMsg").textContent = "";
   const it = cmd.map(({ n, c, v, q, o }) => ({ n, c, v, q, o: o || "" }));
   const v = { n: prox(), dia: isoDia(new Date()), it, total: tot(it), criadoPor: user.uid, criadoEm: be.agora() };
   // Sem internet a venda fica guardada no aparelho e sobe sozinha quando a conexão voltar.
   be.add(COL_V, v).catch(err => toast(erro(err)));
   cmd = []; rCmd();
-  imprimir({ ...v, criadoEm: null });
-});
+  if (comImpressao) { imprimir({ ...v, criadoEm: null }); return; }
+  ultima = { ...v, criadoEm: null };
+  location.hash = "#vendas";
+  toast("Comanda #" + String(v.n).padStart(3, "0") + " salva (sem imprimir)");
+}
+$("#enviar").addEventListener("click", () => fecharComanda(true));
+$("#salvar").addEventListener("click", () => fecharComanda(false));
 $("#fechar").addEventListener("click", () => $("#dlg").classList.remove("on"));
 $("#reimp").addEventListener("click", () => ultima && imprimir(ultima, true));
 document.addEventListener("keydown", e => {
