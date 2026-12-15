@@ -21,7 +21,7 @@ const brl = c => "R$ " + ((+c || 0) / 100).toFixed(2).replace(".", ",").replace(
 const tot = it => (it || []).reduce((a, i) => a + (+i.q || 0) * (+i.v || 0), 0);
 const pad2 = n => String(n).padStart(2, "0");
 const isoDia = d => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
-const quando = v => v.criadoEm && v.criadoEm.toMillis ? v.criadoEm.toMillis() : (v.criadoEm && v.criadoEm.seconds ? v.criadoEm.seconds * 1000 : Date.now());
+const quando = v => (v = v.orig || v.criadoEm, v && v.toMillis ? v.toMillis() : (v && v.seconds ? v.seconds * 1000 : Date.now()));
 function centavos(s) {
   s = String(s ?? "").trim().replace(/R\$|\s/g, "");
   if (!s) return null;
@@ -50,7 +50,7 @@ function authError(e) {
 }
 
 /* ================= estado ================= */
-let be, user = null, cat = [], vendas = [], cmd = [], aba = "Buffet", per = "hoje", edit = false, edId = null, ready = false, unsubs = [], ultima = null;
+let be, user = null, cat = [], vendas = [], cmd = [], aba = "Buffet", per = "hoje", edit = false, edId = null, ready = false, unsubs = [], ultima = null, editando = null;
 const TELAS = ["#v-loading", "#v-auth", "#v-verify", "#v-denied", "#home", "#app"];
 function show(id) { TELAS.forEach(t => ($(t).hidden = t !== id)); }
 
@@ -86,7 +86,10 @@ function rCmd() {
   <div class="row" style="margin-top:6px"><div class="qty"><button data-m="${k}" aria-label="Menos">−</button><b style="min-width:24px;text-align:center">${i.q}</b><button data-p="${k}" aria-label="Mais">+</button></div></div>
   <input data-o="${k}" value="${esc(i.o)}" maxlength="120" placeholder="Observação (ex: sem cebola)" aria-label="Observação">${i.c === "À la minuta" ? `<button class="pl" data-l="${k}" aria-pressed="${!!i.l}">${i.l ? "✓ PRA LEVAR" : "PRA LEVAR"}</button>` : ""}</div>`).join("") : '<div class="empty">Toque nos produtos para montar a comanda.</div>';
   $("#tot").textContent = brl(tot(cmd)); $("#enviar").disabled = $("#salvar").disabled = !cmd.length;
-  $("#titCmd").textContent = "Comanda #" + String(prox()).padStart(3, "0");
+  $("#titCmd").textContent = editando ? "Editando comanda #" + String(editando.n).padStart(3, "0") : "Comanda #" + String(prox()).padStart(3, "0");
+  $("#salvar").textContent = editando ? "Salvar alterações" : "Salvar sem imprimir";
+  $("#enviar").textContent = editando ? "Salvar e imprimir" : "Imprimir comanda";
+  $("#limpar").textContent = editando ? "Cancelar edição" : "Limpar comanda";
 }
 $("#ctabs").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) { aba = b.dataset.c; rCmd(); } });
 $("#prods").addEventListener("click", e => {
@@ -106,7 +109,7 @@ $("#itens").addEventListener("click", e => {
   if (l !== undefined) { cmd[l].l = !cmd[l].l; rCmd(); }
 });
 $("#itens").addEventListener("input", e => { const o = e.target.dataset.o; if (o !== undefined) cmd[o].o = e.target.value; });
-$("#limpar").addEventListener("click", () => { cmd = []; rCmd(); });
+$("#limpar").addEventListener("click", () => { const ed = editando; cmd = []; editando = null; rCmd(); if (ed) location.hash = "#vendas"; });
 $("#edMode").addEventListener("click", () => {
   edit = !edit; $("#edMode").setAttribute("aria-pressed", edit);
   $("#edMode").textContent = edit ? "Concluir edição" : "Editar produtos"; $("#edNote").hidden = !edit; rCmd();
@@ -154,6 +157,7 @@ function cupom(v, re) {
   g(c("TEMPEROS DA NONA", G)); g(c("COMANDA #" + String(v.n).padStart(3, "0"), G)); n(c(h));
   if (v.it.some(i => i.l)) { n(" "); inv(c("PRA LEVAR", G), true); }
   if (re) n(c("*** REIMPRESSAO ***"));
+  if (v.editadoDe) n(c("*** COMANDA ALTERADA ***"));
   n("-".repeat(W));
   for (const i of v.it) {
     const val = brl(i.q * i.v), w = wrap(i.q + "x " + String(i.n).toUpperCase(), W - val.length - 1);
@@ -179,14 +183,18 @@ function imprimir(v, re) {
 function fecharComanda(comImpressao) {
   $("#enviar").disabled = $("#salvar").disabled = true; $("#cmdMsg").textContent = "";
   const it = cmd.map(({ n, c, v, q, o, l }) => ({ n, c, v, q, o: o || "", ...(l ? { l: true } : {}) }));
-  const v = { n: prox(), dia: isoDia(new Date()), it, total: tot(it), criadoPor: user.uid, criadoEm: be.agora() };
+  const ed = editando;
+  const v = { n: ed ? ed.n : prox(), dia: ed ? ed.dia : isoDia(new Date()), it, total: tot(it), criadoPor: user.uid, criadoEm: be.agora() };
+  // Editar = guardar uma versão nova e marcar a antiga como substituída (a antiga continua no banco).
+  if (ed) { v.orig = ed.orig || ed.criadoEm; v.editadoDe = ed.id; }
   // Sem internet a venda fica guardada no aparelho e sobe sozinha quando a conexão voltar.
   be.add(COL_V, v).catch(err => toast(erro(err)));
-  cmd = []; rCmd();
+  if (ed) be.update(COL_V, ed.id, { excluida: true, substituida: true, excluidaPor: user.uid, excluidaEm: be.agora() }).catch(err => toast(erro(err)));
+  cmd = []; editando = null; rCmd();
   if (comImpressao) { imprimir({ ...v, criadoEm: null }); return; }
   ultima = { ...v, criadoEm: null };
   location.hash = "#vendas";
-  toast("Comanda #" + String(v.n).padStart(3, "0") + " salva (sem imprimir)");
+  toast("Comanda #" + String(v.n).padStart(3, "0") + (ed ? " alterada" : " salva (sem imprimir)"));
 }
 $("#enviar").addEventListener("click", () => fecharComanda(true));
 $("#salvar").addEventListener("click", () => fecharComanda(false));
@@ -219,7 +227,7 @@ function rVendas() {
   $("#cats").innerHTML = por.map(p => `<div class="cr"><b>${esc(p.c)}</b><div class="tr"><div style="width:${p.r / mx * 100}%;background:${COR[p.c]}"></div></div><span>${brl(p.r)}<small>${p.q} ${p.q === 1 ? "item" : "itens"}${T ? " · " + Math.round(p.r / T * 100) + "%" : ""}</small></span></div>`).join("");
   $("#vt").innerHTML = vs.length ? vs.slice(0, 60).map(v => {
     const d = new Date(quando(v));
-    return `<tr><td>#${esc(String(v.n).padStart(3, "0"))}</td><td>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td><td>${(v.it || []).map(i => esc(i.q + "x " + i.n) + (i.l ? " <b class=\"lv\">PRA LEVAR</b>" : "")).join(", ")}</td><td class="n">${brl(tot(v.it))}</td><td class="acoes"><button class="rp" data-r="${esc(v.id)}">Imprimir de novo</button><button class="rp ex" data-x="${esc(v.id)}">Excluir</button></td></tr>`;
+    return `<tr><td>#${esc(String(v.n).padStart(3, "0"))}</td><td>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td><td>${(v.it || []).map(i => esc(i.q + "x " + i.n) + (i.l ? " <b class=\"lv\">PRA LEVAR</b>" : "")).join(", ")}</td><td class="n">${brl(tot(v.it))}</td><td class="acoes"><button class="rp" data-r="${esc(v.id)}">Imprimir de novo</button><button class="rp" data-e="${esc(v.id)}">Editar</button><button class="rp ex" data-x="${esc(v.id)}">Excluir</button></td></tr>`;
   }).join("") : '<tr><td colspan="5" class="empty">Nenhuma venda neste período.</td></tr>';
 }
 let diaSel = "";
@@ -234,6 +242,14 @@ $("#diaSel").addEventListener("change", e => {
 $("#per").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.id === "btnDia") return; per = b.dataset.p;
   for (const x of $("#per").children) x.setAttribute("aria-pressed", x === b); rVendas();
+});
+$("#vt").addEventListener("click", e => {
+  const b = e.target.closest("[data-e]"); if (!b) return;
+  const v = vendas.find(z => z.id === b.dataset.e); if (!v) return;
+  if (cmd.length && !editando) { toast("Termine ou limpe a comanda aberta antes de editar outra."); location.hash = "#comanda"; return; }
+  editando = v;
+  cmd = (v.it || []).map(i => ({ id: (cat.find(p => p.n === i.n && p.c === i.c) || {}).id || "", n: i.n, c: i.c, v: i.v, q: i.q, o: i.o || "", ...(i.l ? { l: true } : {}) }));
+  location.hash = "#comanda"; rCmd();
 });
 $("#vt").addEventListener("click", async e => {
   const x = e.target.closest("[data-x]"); if (!x) return;

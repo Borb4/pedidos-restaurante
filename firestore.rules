@@ -113,7 +113,9 @@ service cloud.firestore {
     match /pedidos_vendas/{id} {
       allow read: if ehDono();
       allow create: if ehDono()
-        && novo().keys().hasOnly(['n','dia','it','total','criadoPor','criadoEm'])
+        && novo().keys().hasOnly(['n','dia','it','total','criadoPor','criadoEm','orig','editadoDe'])
+        && (!('orig' in novo()) || novo().orig is timestamp)
+        && (!('editadoDe' in novo()) || (novo().editadoDe is string && novo().editadoDe.size() < 64))
         && novo().n is int && dataValida(novo().dia)
         && novo().it is list && novo().it.size() > 0 && novo().it.size() <= 100
         && centavos(novo().total)
@@ -121,7 +123,8 @@ service cloud.firestore {
       // Excluir = só marcar como excluída (a comanda continua guardada). Apagar de vez nunca.
       allow update: if ehDono()
         && resource.data.get('excluida', false) == false
-        && novo().diff(resource.data).affectedKeys().hasOnly(['excluida','excluidaPor','excluidaEm'])
+        && novo().diff(resource.data).affectedKeys().hasOnly(['excluida','excluidaPor','excluidaEm','substituida'])
+        && (!('substituida' in novo()) || novo().substituida == true)
         && novo().excluida == true
         && novo().excluidaPor == request.auth.uid
         && novo().excluidaEm == request.time;
