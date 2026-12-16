@@ -234,6 +234,15 @@ function rVendas() {
   const por = CATS.map(c => { let r = 0, q = 0; vs.forEach(v => (v.it || []).forEach(i => { if (i.c === c) { r += i.q * i.v; q += i.q; } })); return { c, r, q }; });
   const mx = Math.max(1, ...por.map(p => p.r));
   $("#cats").innerHTML = por.map(p => `<div class="cr"><b>${esc(p.c)}</b><div class="tr"><div style="width:${p.r / mx * 100}%;background:${COR[p.c]}"></div></div><span>${olho(p.r)}<small>${p.q} ${p.q === 1 ? "item" : "itens"}${T ? " · " + Math.round(p.r / T * 100) + "%" : ""}</small></span></div>`).join("");
+  // Quadro: quantidade e valor de cada produto, separado por categoria, com total no fim.
+  const prod = new Map();
+  vs.forEach(v => (v.it || []).forEach(i => { const k = i.c + "|" + i.n, p = prod.get(k) || { c: i.c, n: i.n, q: 0, r: 0 }; p.q += i.q; p.r += i.q * i.v; prod.set(k, p); }));
+  const lin = [...prod.values()], qT = lin.reduce((a, p) => a + p.q, 0);
+  $("#pq").innerHTML = lin.length ? [...CATS, ...new Set(lin.map(p => p.c).filter(c => !CATS.includes(c)))].map(c => {
+    const ps = lin.filter(p => p.c === c).sort((a, b) => b.q - a.q || a.n.localeCompare(b.n)); if (!ps.length) return "";
+    const q = ps.reduce((a, p) => a + p.q, 0), r = ps.reduce((a, p) => a + p.r, 0);
+    return `<tr class="pc"><td><span class="dot" style="background:${COR[c] || "#888"}"></span>${esc(c)}</td><td class="n">${q}</td><td class="n">${olho(r)}</td></tr>` + ps.map(p => `<tr><td class="pn">${esc(p.n)}</td><td class="n">${p.q}</td><td class="n">${olho(p.r)}</td></tr>`).join("");
+  }).join("") + `<tr class="pt"><td>TOTAL</td><td class="n">${qT}</td><td class="n">${olho(T)}</td></tr>` : '<tr><td colspan="3" class="empty">Nenhuma venda neste período.</td></tr>';
   $("#vt").innerHTML = vs.length ? vs.slice(0, 60).map(v => {
     const d = new Date(quando(v));
     return `<tr><td>#${esc(String(v.n).padStart(3, "0"))}</td><td>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td><td>${(v.it || []).map(i => esc(i.q + "x " + i.n) + (i.l ? " <b class=\"lv\">PRA LEVAR</b>" : "")).join(", ")}</td><td class="n">${olho(tot(v.it))}</td><td class="acoes"><button class="rp" data-r="${esc(v.id)}">Imprimir de novo</button><button class="rp" data-e="${esc(v.id)}">Editar</button><button class="rp ex" data-x="${esc(v.id)}">Excluir</button></td></tr>`;

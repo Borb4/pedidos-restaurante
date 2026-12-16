@@ -101,6 +101,7 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .cr .tr{background:var(--bg);border-radius:8px;height:28px;overflow:hidden}
 .cr .tr div{height:100%;border-radius:8px}
 .cr span{text-align:right;font-weight:700}
+.pq{width:100%;border-collapse:collapse;font-size:15px}.pq th{text-align:left;color:var(--mute);font-weight:600;font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}.pq td{padding:7px 8px;border-bottom:1px solid var(--line)}.pq .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pq .pc td{font-weight:800;padding-top:14px;background:color-mix(in srgb,var(--brand) 8%,transparent)}.pq .pn{padding-left:28px}.pq .pt td{font-weight:800;font-size:17px;border-top:2px solid var(--brand);border-bottom:0;padding-top:12px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
 .olho{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--brand);display:inline-grid;place-items:center;padding:0}.olho svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.olho[aria-pressed=true]{background:var(--brand);color:var(--card)}
 .cr small{display:block;color:var(--mute);font-weight:400;font-size:13px}
 @media(max-width:600px){.cr{grid-template-columns:minmax(0,1fr) auto}.cr .tr{grid-column:1/-1;order:3}}
@@ -235,6 +236,9 @@ td.p input{width:110px}
     <div class="kpi"><small>Ticket médio</small><b id="kTm">R$ 0,00</b></div>
   </div>
   <div class="cats"><h2 style="font-size:18px">Por categoria</h2><div id="cats"></div></div>
+  <div class="cats"><h2 style="font-size:18px">Produtos vendidos</h2>
+    <table class="pq"><thead><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Valor</th></tr></thead><tbody id="pq"></tbody></table>
+  </div>
   <h2 style="font-size:18px">Últimas vendas</h2>
   <table class="stack"><thead><tr><th>Comanda</th><th>Horário</th><th>Itens</th><th style="text-align:right">Total</th><th></th></tr></thead><tbody id="vt"></tbody></table>
   <div class="backup">
@@ -273,6 +277,6 @@ td.p input{width:110px}
 <div class="toast" id="toast" hidden></div>
 <div id="print"></div>
 
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>
